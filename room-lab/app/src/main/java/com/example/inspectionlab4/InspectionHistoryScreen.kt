@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -53,6 +54,8 @@ fun InspectionHistoryScreen(dao: InspectionRecordDao, onBack: () -> Unit) {
     val records by remember(dao) { dao.observeAll() }.collectAsState(initial = null)
     val recordTask = rememberRecordInspection(dao)
     val demoTask = InspectionTask("A203-DEMO", "投影仪", "A203 实验室", "待巡检")
+    var deviceInput by rememberSaveable { mutableStateOf("") }
+    var locationInput by rememberSaveable { mutableStateOf("") }
 
     Surface(Modifier.fillMaxSize()) {
         Column(
@@ -62,8 +65,42 @@ fun InspectionHistoryScreen(dao: InspectionRecordDao, onBack: () -> Unit) {
             TextButton(onClick = onBack) { Text("返回首页") }
             Text("本机巡检历史", style = MaterialTheme.typography.headlineMedium)
             Text("离线演示任务 · ${demoTask.deviceName} · ${demoTask.location}")
-            Button(onClick = { recordTask?.invoke(demoTask) }, modifier = Modifier.testTag("recordDemo")) {
-                Text("记录已巡检")
+
+            Text("自定义巡检（可选）", style = MaterialTheme.typography.titleSmall)
+            OutlinedTextField(
+                value = deviceInput,
+                onValueChange = { deviceInput = it },
+                label = { Text("仪器名称，如 示波器") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().testTag("customDevice"),
+            )
+            OutlinedTextField(
+                value = locationInput,
+                onValueChange = { locationInput = it },
+                label = { Text("教室，如 B305 实验室") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().testTag("customLocation"),
+            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { recordTask?.invoke(demoTask) }, modifier = Modifier.testTag("recordDemo")) {
+                    Text("记录已巡检")
+                }
+                OutlinedButton(
+                    onClick = {
+                        val device = deviceInput.trim().ifBlank { demoTask.deviceName }
+                        val location = locationInput.trim().ifBlank { demoTask.location }
+                        recordTask?.invoke(
+                            InspectionTask(
+                                id = "CUSTOM-" + location.filterNot { it.isWhitespace() },
+                                deviceName = device,
+                                location = location,
+                                status = demoTask.status,
+                            )
+                        )
+                    },
+                    modifier = Modifier.testTag("recordCustom"),
+                ) { Text("记录自定义巡检") }
             }
 
             val current = records
